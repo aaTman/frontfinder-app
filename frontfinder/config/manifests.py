@@ -289,11 +289,17 @@ NBS_SQUARE_DILATION_TROF_TT_MANIFEST = ModelManifest(
 # also the output directory name and the key the webapp fetches
 # (`/data/<name>/latest.json`), so bump it with a new model, not the weights
 # filename.
-MODEL_VERSION_NO_DEWPOINT = "v2.0.1"
+#
+# 2026-12-21: bumped v2.0.1 -> v2.0.2. Same inputs, architecture and classes;
+# trained on regenerated front labels that fix missing fronts at 0-10E (see the
+# model card at huggingface.co/aaaTman/FrontFinder). Weights file is
+# `v2.0.2.keras` from that repo. The constant keeps its NO_DEWPOINT name
+# because it is imported widely.
+MODEL_VERSION_NO_DEWPOINT = "v2.0.2"
 
 NBS_SQUARE_DILATION_TROF_TT_NO_DEWPOINT_MANIFEST = ModelManifest(
     name=MODEL_VERSION_NO_DEWPOINT,
-    weights_filename="nbs_square_dilation_trof_tt_no_inst_no_dewpoint.keras",
+    weights_filename="v2.0.2.keras",
     variables=tuple(
         v for v in SPIX_WCE_DILATION_MANIFEST.variables if v.name != "2m_dewpoint_temperature"
     ),

@@ -118,7 +118,7 @@
     // Keep these two literals in sync with MODELS.latestPointer below --
     // they can't be derived from it because this script runs before the
     // module graph is loaded.
-    const LATEST_MODEL = new URLSearchParams(location.search).get("hrrr") === "1" ? "hrrr-3km" : "v2.0.1";
+    const LATEST_MODEL = new URLSearchParams(location.search).get("hrrr") === "1" ? "hrrr-3km" : "v2.0.2";
     const LATEST_POINTER = `/data/${LATEST_MODEL}/latest.json`;
     const warm = fetch(LATEST_POINTER, { cache: "no-store" }).then((res) => {
       if (!res.ok) throw new Error(`no published run for ${LATEST_MODEL} (HTTP ${res.status})`);
@@ -617,7 +617,7 @@
         than the ones described there. It was trained on data through 2024.
       </p>
 
-      <h3>v2.0.1</h3>
+      <h3>v2.0.2</h3>
       <p>
         Inputs: equivalent potential temperature (&theta;<sub>e</sub>),
         u-wind, v-wind, and specific humidity, each on six pressure levels
@@ -640,6 +640,21 @@
       </p>
 
       <h3>Changelog</h3>
+      <p>
+        <strong>v2.0.2</strong> (2026-12-21) &mdash; replaces v2.0.1.
+      </p>
+      <ul>
+        <li>
+          <strong>Labels:</strong> trained on front labels rebuilt from the
+          raw front archive. The old labels had almost no fronts between
+          0&deg;E and 10&deg;E.
+        </li>
+        <li>
+          <strong>Unchanged:</strong> the 27 inputs and their order, the
+          architecture, the loss, and the output classes. No evaluation
+          scores are published for v2.0.2 yet.
+        </li>
+      </ul>
       <p>
         <strong>v2.0.1</strong> (2026-11-17) &mdash; replaces
         <code>nbs_square_dilation_trof_tt_no_inst</code>, the previously
@@ -865,9 +880,10 @@
       // 2026-10-08: nbs_square_dilation_trof_tt_no_inst replaced theta-e_uv_q.
       // 2026-11-17: replaced by the same network retrained without 2 m
       // dewpoint (27 inputs instead of 28).
-      "v2.0.1": {
-        label: "v2.0.1",
-        latestPointer: `${ZARR_ROOT}/v2.0.1/latest.json`,
+      // 2026-12-21: v2.0.2, same network retrained on regenerated labels.
+      "v2.0.2": {
+        label: "v2.0.2",
+        latestPointer: `${ZARR_ROOT}/v2.0.2/latest.json`,
       },
       // model_1702 disabled -- see the HTML comment above and
       // frontfinder/scheduler/cli.py. Re-add once the pipeline is producing
@@ -875,7 +891,7 @@
       // model_1702: { label: "model_1702", latestPointer: `${ZARR_ROOT}/model_1702/latest.json` },
     };
     // HRRR 3 km (the C1 refiner) is published by the same scheduler cycle as the
-    // IFS models, so it is listed on the main page next to v2.0.1. v2.0.1 stays
+    // IFS models, so it is listed on the main page next to v2.0.2. v2.0.2 stays
     // the only model selected by default; `?hrrr=1` additionally boots HRRR as
     // the default layer instead, which is the link to hand someone who is only
     // there to look at HRRR.
@@ -894,7 +910,7 @@
     // removed 2026-10-01 (no GPU use); with one model left the model-toggles
     // panel is hidden in the HTML, but the multi-model machinery is intact.
     const OPTIONAL_CLASSES = new Set(["dryline"]);
-    const DEFAULT_SELECTED_MODELS = HRRR_ENABLED ? [HRRR_MODEL] : ["v2.0.1"];
+    const DEFAULT_SELECTED_MODELS = HRRR_ENABLED ? [HRRR_MODEL] : ["v2.0.2"];
     // CLASS_STYLE and the FRONT_* bin constants now live in ./lib.js (also
     // imported by lib.test.js) so the color palette and bin math can be
     // unit-tested without a browser. See lib.js for the palette's
