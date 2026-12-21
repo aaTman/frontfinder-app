@@ -119,7 +119,7 @@ OpenFreeMap glyph server does not have 404s and the text never draws.
 
 `frontfinder.scheduler.cli` publishes `hrrr-3km` (the C1 refiner on HRRR's
 native 3 km grid) alongside the IFS models on every cycle it runs, so HRRR is
-listed in the Models panel on the main page. v2.0.1 remains the only model
+listed in the Models panel on the main page. v2.0.2 remains the only model
 selected by default. `?hrrr=1` makes HRRR the boot layer instead and also
 reveals `hrrr-24km` -- the B0 baseline C1 refines, which has no scheduled
 publisher, so listing it unconditionally would offer a toggle that 404s.
@@ -137,7 +137,7 @@ DATA_DIR=./hrrr-pilot/viewer-data node scripts/dev_server.mjs 8080
 `DATA_DIR` replaces the whole data root rather than layering onto it, so in that
 mode only the HRRR stores resolve and `?hrrr=1` is required for the page to
 boot. Production serves both models from one root, which is why the panel there
-lists v2.0.1 and HRRR together.
+lists v2.0.2 and HRRR together.
 
 The store stays on HRRR's native Lambert grid. Its `latest.json` adds a `grid`
 block (`proj4`, edge `bounds`, `lat_ascending`, `dimensions`) that
@@ -146,7 +146,7 @@ pointer without `grid` is a global lat/lon model. `source_label` names the
 cycle label.
 
 Models are matched by forecast hour, not valid time. The pilot HRRR run is one
-fixed cycle, so with v2.0.1 also on, the two layers usually show different
+fixed cycle, so with v2.0.2 also on, the two layers usually show different
 times. The status line lists each model's cycle.
 
 ## Colors, bin math, and tests (`lib.js`)
