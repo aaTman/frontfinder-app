@@ -30,7 +30,6 @@ and ``to_geojson`` from ``front_lines.py``.
 
 import dataclasses
 import itertools
-import json
 from collections.abc import Iterator
 
 import numpy as np
@@ -113,6 +112,7 @@ class SplineConfig:
         pin_taper_km: Distance over which a pinned end blends back into where the spline put it.
         clearance_km: Symbol sampling points closer than this to another arm of the same crest are ignored,
             so a junction does not read the air across its neighbouring arms.
+        max_gap_km: Maximum gap between facing tips with continuous weak support. Zero disables joining.
         native_block: Projected grids only: block-mean the probability grids by this factor before crest
             extraction, which brings a fine, terrain-textured grid (HRRR's 3 km) closer to the coarse
             resolution these settings were tuned on. Ignored when ``extract_fronts`` gets no ``geom``.
@@ -145,6 +145,7 @@ class SplineConfig:
     clearance_km: float = 100.0
     native_block: int = 1
     native_blur_cells: float = 0.0
+    max_gap_km: float = 300.0
 
 
 @dataclasses.dataclass
@@ -232,7 +233,9 @@ def coarsen_probabilities(probabilities: xr.Dataset, geom, block: int, blur_cell
     Raises:
         ValueError: ``block`` < 1 or ``blur_cells`` < 0.
     """
-    from frontfinder.postprocess.grid_geom import NativeGridCoords  # lazy: keeps this vendored module standalone
+    from frontfinder.postprocess.grid_geom import (
+        NativeGridCoords,  # lazy: keeps this vendored module standalone
+    )
 
     if block < 1:
         raise ValueError(f"block must be >= 1, got {block}")
@@ -330,12 +333,89 @@ def farthest_path(tree: scipy.sparse.csr_array, nodes: np.ndarray, start: int) -
     return nodes[path[::-1]], float(dist[end])
 
 
+def bridge_gaps(
+    mask: np.ndarray,
+    tree: scipy.sparse.csr_array,
+    pixels: np.ndarray,
+    lat: np.ndarray,
+    lon: np.ndarray,
+    probability: np.ndarray,
+    config: SplineConfig,
+) -> scipy.sparse.csr_array:
+    """Link facing tips from separate trees where a weaker band continues between them.
+
+    Measure each outward direction over the last 100 km. Stop at a fork so a
+    short spur cannot borrow its direction from a different arm.
+    """
+    degree = np.diff(tree.indptr)
+    tips = np.flatnonzero(degree == 1)
+    points = unit_vectors(*path_points(pixels, lat, lon))
+    directions = np.zeros((len(tips), 3))
+    for k, tip in enumerate(tips):
+        previous, node = -1, tip
+        distance = 0.0
+        while distance < 100 and (node == tip or degree[node] == 2):
+            edge = tree.indptr[node]
+            if tree.indices[edge] == previous:
+                edge += 1
+            distance += tree.data[edge]
+            previous, node = node, tree.indices[edge]
+        if distance >= 75:
+            delta = points[tip] - points[node]
+            directions[k] = delta / np.linalg.norm(delta)
+
+    radius = 2 * np.sin(config.max_gap_km / (2 * EARTH_RADIUS_KM))
+    pairs = scipy.spatial.cKDTree(points[tips]).query_pairs(radius, output_type="ndarray")
+    a, b = pairs.T
+    spans = points[tips[b]] - points[tips[a]]
+    lengths = np.linalg.norm(spans, axis=1)
+    limit = lengths * np.cos(np.radians(45))
+    facing = (np.sum(directions[a] * spans, axis=1) > limit) & (np.sum(-directions[b] * spans, axis=1) > limit)
+    if not facing.any():
+        return tree
+
+    # Prefer the shortest gap. Each tip can take one link, and links must not form loops.
+    _, labels = scipy.sparse.csgraph.connected_components(tree, directed=False)
+    used = set()
+    occupied = mask.copy()
+    links = []
+    width = probability.shape[1]
+    periodic = is_periodic(lon)
+    candidates = np.flatnonzero(facing)
+    for index in candidates[np.argsort(lengths[candidates])]:
+        i, j = tips[pairs[index]]
+        if i in used or j in used or labels[i] == labels[j]:
+            continue
+        dr, dc = pixels[j] - pixels[i]
+        if periodic:
+            dc = (dc + width // 2) % width - width // 2
+        steps = max(abs(dr), abs(dc))
+        rows, cols = pixels[i, :, None] + np.array([dr, dc])[:, None] * np.linspace(0, 1, steps + 1)
+        rows = np.rint(rows).astype(int)
+        cols = np.rint(cols).astype(int) % width
+        if occupied[rows[1:-1], cols[1:-1]].any():
+            continue
+        if np.min(probability[rows, cols]) < config.threshold * 0.4:
+            continue
+        occupied[rows, cols] = True
+        links.append((i, j, 2 * EARTH_RADIUS_KM * np.arcsin(lengths[index] / 2)))
+        used.update((i, j))
+        labels[labels == labels[j]] = labels[i]
+    if not links:
+        return tree
+    starts, ends, weights = zip(*links, strict=True)
+    bridges = scipy.sparse.csr_array((weights, (starts, ends)), shape=tree.shape)
+    return tree + bridges + bridges.T
+
+
 def trace_paths(
     mask: np.ndarray,
     lat: np.ndarray,
     lon: np.ndarray,
     min_length_km: float,
     min_branch_km: float | None = None,
+    probability: np.ndarray | None = None,
+    config: SplineConfig | None = None,
 ) -> list[list[np.ndarray]]:
     """Order the pixels of each crest into paths.
 
@@ -351,6 +431,8 @@ def trace_paths(
         min_length_km: Shortest crest to keep.
         min_branch_km: Shortest branch to keep, when branches should be held to a different length than
             whole crests. Defaults to ``min_length_km``.
+        probability: Group probability for gap checks.
+        config: Settings for joining tips before length filtering.
 
     Returns:
         One list per kept crest, holding (n, 2) arrays of (row, col) indices in path order. Branches start
@@ -359,6 +441,8 @@ def trace_paths(
     pixels, graph = skeleton_graph(mask, lat, lon)
     tree = scipy.sparse.csgraph.minimum_spanning_tree(graph)
     tree = scipy.sparse.csr_array(tree + tree.T)
+    if probability is not None and config is not None and config.max_gap_km > 0:
+        tree = bridge_gaps(mask, tree, pixels, lat, lon, probability, config)
     n_crests, labels = scipy.sparse.csgraph.connected_components(tree, directed=False)
     crests = []
     for label in range(n_crests):
@@ -521,7 +605,7 @@ def split_at_corners(
     spans: list[list[tuple[int, int, int]]] = []
     for index, path in enumerate(crest):
         bounds = [0, *sorted(cuts.get(index, [])), len(path) - 1]
-        segments = list(zip(bounds, bounds[1:]))
+        segments = list(itertools.pairwise(bounds))
         spans.append([(len(arms) + i, start, stop) for i, (start, stop) in enumerate(segments)])
         arms.extend(path[start : stop + 1] for start, stop in segments)
     joined: dict[tuple[int, int], Junction] = {}
@@ -989,7 +1073,7 @@ def extract_fronts(
             else None
         )
         mask = crest_mask(total, config.threshold, periodic=is_periodic(lon))
-        for traced in trace_paths(mask, lat, lon, config.min_length_km, config.min_branch_km):
+        for traced in trace_paths(mask, lat, lon, config.min_length_km, config.min_branch_km, total, config):
             # A spline needs two distinct pixels, and the arms are cut from the paths, so paths that cannot
             # be one are dropped before the junctions are read off the path numbering.
             crest = [path for path in traced if len(np.unique(path, axis=0)) > 1]
