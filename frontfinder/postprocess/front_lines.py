@@ -77,14 +77,15 @@ CLASS_CODES: dict[str, str] = {
 }
 
 # Summed-probability cutoff for a front crest (the splines default is 0.3).
-FRONT_LINE_THRESHOLD = 0.25
+FRONT_LINE_THRESHOLD = 0.125
 # Total interest two fronts at consecutive steps need to count as the same event (splines default 0.6).
 FRONT_MATCH_THRESHOLD = 0.5
 # HRRR's native 3 km probabilities are block-averaged and blurred to roughly the IFS resolution before
 # crest extraction (see `splines.coarsen_probabilities`); blurring lowers the peaks, so the native crest
-# cutoff sits below FRONT_LINE_THRESHOLD. 0.20 keeps total front length within ~7% of the un-coarsened
-# lines on the 2026-11-16/18/20 12Z f000 fields (`scripts/hrrr_spline_parity.py`).
-NATIVE_FRONT_LINE_THRESHOLD = 0.20
+# cutoff sits below FRONT_LINE_THRESHOLD. 0.125 matches FRONT_LINE_THRESHOLD, so both maps draw fronts at
+# one cutoff. The 0.20 value kept total front length within ~7% of the un-coarsened lines on the
+# 2026-11-16/18/20 12Z f000 fields (`scripts/hrrr_spline_parity.py`). Re-check HRRR line length at 0.125.
+NATIVE_FRONT_LINE_THRESHOLD = 0.125
 NATIVE_BLOCK = 3
 NATIVE_BLUR_CELLS = 3.5
 FRONTS_SUFFIX = ".fronts.geojson"

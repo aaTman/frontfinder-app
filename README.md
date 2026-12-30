@@ -52,7 +52,7 @@ and 100 kB per step.
 
 - Failures here are logged and never affect inference or publishing.
 - `--no-front-lines` turns generation off; `--front-line-threshold` changes the
-  summed-probability cutoff for a front (default 0.25; event-matching threshold 0.5; the probabilities are
+  summed-probability cutoff for a front (default 0.125; event-matching threshold 0.5; the probabilities are
   uncalibrated, so tune it by eye against the overlay).
 - Retention prunes the files with their zarr stores.
 - **Symbols.** The viewer draws the standard front symbols along each line:
