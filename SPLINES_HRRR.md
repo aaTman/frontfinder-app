@@ -127,7 +127,7 @@ tracking state keyed by step), not the extraction (1.2 s/step is cheap).
 
 ## Threshold recommendation for hourly steps
 
-Constants are `FRONT_LINE_THRESHOLD = 0.25` (crest cutoff),
+Constants are `FRONT_LINE_THRESHOLD = 0.125` (crest cutoff),
 `FRONT_MATCH_THRESHOLD = 0.5` and `SplineConfig.max_motion_km = 500` /
 `motion_scale_km = 50` / `match_distance_km = 500`, tuned for 6-hourly steps.
 

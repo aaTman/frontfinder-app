@@ -262,7 +262,7 @@ def test_default_config_stays_the_ifs_config_and_native_config_coarsens():
     """`default_config()` keeps its pre-coarsening values (it is what the IFS path and the golden test
     use); `native_config()` is the same config with the native-grid coarsening turned on."""
     default = front_lines.default_config()
-    assert (default.threshold, default.match_threshold) == (0.25, 0.5)
+    assert (default.threshold, default.match_threshold) == (0.125, 0.5)
     assert default.native_block == 1 and default.native_blur_cells == 0.0
 
     native = front_lines.native_config()
